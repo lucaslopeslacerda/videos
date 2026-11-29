@@ -1,4 +1,4 @@
-# 🎬 Playlists de Estudo
+# 🎬 Videoteca
 
 Página para organizar vídeos do YouTube por **cadeira → tema**, com descrição breve, marcas de tempo ("saltar para 2:58"), estado (por ver / a ver / visto) e pesquisa.
 
