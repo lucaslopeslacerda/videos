@@ -87,6 +87,21 @@ main{overflow-y:auto;padding:18px 22px 60px}
 .section h3{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .section .sub{font-size:13px;color:var(--muted);margin:0 0 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+/* Vista em lista (coluna) */
+.filters-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 16px}
+.filters-row .filters{margin:0;flex:1}
+.vista{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.vista button{border:none;background:none;padding:5px 12px;font-size:13px;color:var(--muted)}
+.vista button.on{background:var(--text);color:var(--bg)}
+.grid.lista{grid-template-columns:1fr;gap:8px}
+.grid.lista .card{flex-direction:row;align-items:stretch}
+.grid.lista .thumb{width:168px;flex:none;aspect-ratio:16/9;align-self:flex-start;margin:10px 0 10px 10px;border-radius:8px}
+.grid.lista .card-body{padding:10px 12px 8px;min-width:0}
+.grid.lista .card-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.grid.lista .card-foot{flex-direction:column;justify-content:center;align-items:flex-end;padding:8px 10px}
+.grid.lista .badge-visto{top:4px;left:4px;font-size:11px;padding:2px 6px}
+.add-rapido{display:flex;gap:6px;margin:0 0 10px}
+.add-rapido input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:14px}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
 .card.visto{opacity:.78}
@@ -183,6 +198,10 @@ dialog::backdrop{background:rgba(10,12,18,.55)}
   .hide-sm{display:none}
 }
 .scrim{display:none}
+@media (max-width:560px){
+  .grid.lista .thumb{width:112px}
+  .grid.lista .card-foot{padding:6px}
+}
 @media (max-width:760px){ .scrim.on{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40} }
 </style>
 </head>
@@ -391,6 +410,12 @@ function loadLocal(){
 let data = loadLocal();
 let sel = (()=>{ try { return JSON.parse(localStorage.getItem(SELKEY)) || {}; } catch(e){ return {}; } })();
 let filtroEstado = "todos", filtroTag = null, query = "";
+let vista = (() => { try { return localStorage.getItem("videoteca-vista") === "lista" ? "lista" : "grelha"; } catch (e) { return "grelha"; } })();
+const gradeCls = () => vista === "lista" ? "grid lista" : "grid";
+function addRapidoHTML(temaId){
+  if (vista !== "lista") return "";
+  return `<form class="add-rapido" data-tema="${temaId}"><input type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cola o link do YouTube" aria-label="Link do vídeo"><button class="btn primary">＋ Inserir</button></form>`;
+}
 
 function persist(bump = true){
   if (bump) data.atualizado = Date.now();
@@ -524,10 +549,18 @@ function filtrosHTML(videos){
   for (const [e,l] of [["todos","Todos"],["por-ver","Por ver"],["a-ver","A ver"],["visto","Vistos"]])
     h += `<button class="chipf ${filtroEstado === e ? "on" : ""}" data-act="filtro" data-e="${e}">${l} · ${n(e)}</button>`;
   if (filtroTag) h += `<button class="chipf on" data-act="tag-off">#${esc(filtroTag)} ✕</button>`;
-  return h + `</div>`;
+  return `<div class="filters-row">${h}</div><div class="vista" role="group" aria-label="Mostrar vídeos como">
+    <button data-act="vista" data-v="grelha" class="${vista === "grelha" ? "on" : ""}" title="Miniaturas">▦ Miniaturas</button>
+    <button data-act="vista" data-v="lista" class="${vista === "lista" ? "on" : ""}" title="Lista em coluna">☰ Lista</button></div></div>`;
 }
 
 function renderMain(){
+  // mantém o cursor (e o que já foi escrito) na caixa de links quando a lista é redesenhada
+  const ativo = document.activeElement?.closest?.(".add-rapido"), guardado = ativo ? {tema: ativo.dataset.tema, valor: document.activeElement.value} : null;
+  desenharMain();
+  if (guardado) { const i = document.querySelector(`.add-rapido[data-tema="${guardado.tema}"] input`); if (i) { i.value = guardado.valor; i.focus(); } }
+}
+function desenharMain(){
   const main = $("#main");
   if (!data.cadeiras.length) {
     main.innerHTML = `<div class="welcome"><h2>Bem-vindo 👋</h2><p>Começa por criar uma cadeira.</p><button class="btn primary" data-act="new-cad">＋ Nova cadeira</button></div>`;
@@ -541,7 +574,7 @@ function renderMain(){
       const hay = [v.titulo, v.descricao, t.nome, c.nome, ...(v.tags||[]), ...v.marcas.map(m => m.texto)].join(" ").toLowerCase();
       if (hay.includes(q) && passaFiltro(v)) { total++; grid += videoCard(v, `${c.nome} › ${t.nome}`); }
     }
-    main.innerHTML = h + (total ? `<div class="grid">${grid}</div>` : `<div class="empty">Nada encontrado.</div>`);
+    main.innerHTML = h + (total ? `<div class="${gradeCls()}">${grid}</div>` : `<div class="empty">Nada encontrado.</div>`);
     return;
   }
   let cad = findCad(sel.cad), temaSel = sel.tema ? findTema(sel.tema) : null;
@@ -563,7 +596,8 @@ function renderMain(){
         <button class="btn primary" data-act="add-video-tema" data-id="${t.id}">＋ Vídeo</button>
       </div>
       ${filtrosHTML(t.videos)}
-      ${t.videos.length ? (vids.length ? `<div class="grid">${vids.map(v => videoCard(v)).join("")}</div>` : `<div class="empty">Nenhum vídeo com este filtro.</div>`)
+      ${addRapidoHTML(t.id)}
+      ${t.videos.length ? (vids.length ? `<div class="${gradeCls()}">${vids.map(v => videoCard(v)).join("")}</div>` : `<div class="empty">Nenhum vídeo com este filtro.</div>`)
         : `<div class="empty"><h3>Ainda sem vídeos</h3><p>Copia o link no YouTube (Partilhar → Copiar link) e adiciona-o aqui.</p><button class="btn primary" data-act="add-video-tema" data-id="${t.id}">＋ Adicionar vídeo</button></div>`}`;
     return;
   }
@@ -586,7 +620,8 @@ function renderMain(){
           <span class="count">${tp.v}/${tp.n}</span>
           <button class="icon-btn" data-act="add-video-tema" data-id="${t.id}" title="Adicionar vídeo a este tema">＋</button></h3>
         ${t.descricao ? `<p class="sub">${esc(t.descricao)}</p>` : ""}
-        ${vids.length ? `<div class="grid">${vids.map(v => videoCard(v)).join("")}</div>` : `<div class="empty" style="padding:16px">Sem vídeos. <a href="#" data-act="add-video-tema" data-id="${t.id}">Adicionar</a></div>`}
+        ${addRapidoHTML(t.id)}
+        ${vids.length ? `<div class="${gradeCls()}">${vids.map(v => videoCard(v)).join("")}</div>` : `<div class="empty" style="padding:16px">Sem vídeos. <a href="#" data-act="add-video-tema" data-id="${t.id}">Adicionar</a></div>`}
       </div>`;
     }
   }
@@ -617,7 +652,33 @@ document.addEventListener("click", e => {
     case "filtro": filtroEstado = el.dataset.e; renderMain(); break;
     case "tag": filtroTag = el.dataset.tag; renderMain(); break;
     case "tag-off": filtroTag = null; renderMain(); break;
+    case "vista": vista = el.dataset.v; try { localStorage.setItem("videoteca-vista", vista); } catch (er) {} renderMain(); break;
   }
+});
+/* Inserir links diretamente no tema (vista em lista) */
+document.addEventListener("submit", e => {
+  const f = e.target.closest(".add-rapido"); if (!f) return;
+  e.preventDefault();
+  const inp = f.querySelector("input"), achado = findTema(f.dataset.tema); if (!achado) return;
+  const links = inp.value.split(/[\s,]+/).map(l => l.trim()).filter(Boolean);
+  if (!links.length) { inp.focus(); return; }
+  const maus = links.filter(l => !ytId(l));
+  if (maus.length) { toast("Isto não parece um link do YouTube"); inp.focus(); return; }
+  const novos = [];
+  for (const l of links) {
+    const yt = ytId(l);
+    if (achado.tema.videos.some(v => v.yt === yt)) continue;
+    const st = urlStart(l);
+    const v = {id:uid(), yt, titulo:"", marcas: st ? [{t:st, texto:"Início"}] : [], criado:Date.now(), descricao:"", estado:"por-ver", tags:[]};
+    achado.tema.videos.push(v); novos.push(v);
+  }
+  if (!novos.length) { toast("Esse vídeo já está neste tema"); inp.select(); return; }
+  if (filtroEstado !== "todos" && filtroEstado !== "por-ver") filtroEstado = "todos";
+  inp.value = "";
+  save();
+  toast(novos.length > 1 ? `${novos.length} vídeos adicionados a ${achado.tema.nome}` : `Vídeo adicionado a ${achado.tema.nome}`);
+  const nova = document.querySelector(`.add-rapido[data-tema="${achado.tema.id}"] input`); if (nova) nova.focus();
+  novos.forEach(async v => { const t = await fetchTitle(v.yt); v.titulo = t || "Vídeo do YouTube"; save(); });
 });
 function clearQuery(){ query = ""; $("#q").value = ""; }
 $("#q").addEventListener("input", e => { query = e.target.value.trim(); render(); });
