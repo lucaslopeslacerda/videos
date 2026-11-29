@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Playlists">
+<meta name="theme-color" content="#14161c">
+<title>Playlists de Estudo</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --panel2:#eef0f4; --text:#1b1e24; --muted:#6b7280;
+  --line:#e2e5ea; --accent:#4f46e5; --accent-soft:#e8e7fd; --ok:#16a34a; --ok-soft:#dcfce7;
+  --warn:#d97706; --warn-soft:#fef3c7; --danger:#dc2626; --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05);
+  --radius:14px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#14161c; --panel:#1d2028; --panel2:#262a34; --text:#e8eaef; --muted:#9aa1ad;
+    --line:#2f3440; --accent:#8b85ff; --accent-soft:#2c2a55; --ok:#4ade80; --ok-soft:#173a26;
+    --warn:#fbbf24; --warn-soft:#3d3115; --danger:#f87171; --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+
+/* Layout */
+.app{display:grid;grid-template-columns:280px 1fr;grid-template-rows:auto 1fr;height:100vh;height:100dvh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;white-space:nowrap}
+.search{flex:1;max-width:520px;position:relative}
+.search input{width:100%;padding:9px 12px 9px 34px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.5}
+.spacer{flex:1}
+.sync{font-size:12px;color:var(--muted);white-space:nowrap}
+.sync.err{color:var(--danger)}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:12px 10px 40px}
+main{overflow-y:auto;padding:18px 22px 60px}
+
+.btn{border:1px solid var(--line);background:var(--panel);padding:8px 12px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--danger)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.small{padding:5px 9px;font-size:13px}
+.icon-btn{border:none;background:transparent;padding:6px;border-radius:8px;color:var(--muted);line-height:0}
+.icon-btn:hover{background:var(--panel2);color:var(--text)}
+.menu-toggle{display:none}
+
+/* Sidebar */
+.side-title{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:6px 8px 8px;display:flex;justify-content:space-between;align-items:center}
+.cad{margin-bottom:4px}
+.cad-head{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;cursor:pointer;user-select:none}
+.cad-head:hover{background:var(--panel2)}
+.cad-head.active{background:var(--accent-soft)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.cad-name{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.count{font-size:12px;color:var(--muted)}
+.bar{height:4px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:0 8px 4px 26px}
+.bar>i{display:block;height:100%;background:var(--ok);border-radius:4px}
+.temas{margin:2px 0 8px 18px}
+.tema-link{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px}
+.tema-link:hover{background:var(--panel2)}
+.tema-link.active{background:var(--accent-soft);font-weight:600}
+.tema-link span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.add-tema{font-size:13px;color:var(--muted);padding:5px 8px;border:none;background:none}
+.add-tema:hover{color:var(--accent)}
+
+/* Main */
+.view-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.view-head h2{margin:0;font-size:24px}
+.crumb{font-size:13px;color:var(--muted);margin-bottom:2px}
+.tema-desc{color:var(--muted);margin:4px 0 0;max-width:720px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 16px}
+.chipf{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:13px}
+.chipf.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.section{margin-bottom:28px}
+.section h3{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.section .sub{font-size:13px;color:var(--muted);margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.card.visto{opacity:.78}
+.thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;border:none;padding:0;background:#000;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .play{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:.15s;background:rgba(0,0,0,.25)}
+.thumb:hover .play{opacity:1}
+.thumb .play b{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.7);display:grid;place-items:center}
+.badge-visto{position:absolute;top:8px;left:8px;background:var(--ok);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px}
+.card-body{padding:12px 14px 6px;flex:1}
+.card-title{font-weight:650;margin:0 0 4px;line-height:1.3;cursor:pointer}
+.card-desc{margin:0 0 8px;color:var(--muted);font-size:14px;white-space:pre-wrap}
+.marcas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.marca{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:4px 8px;font-size:13px;text-align:left;max-width:100%}
+.marca b{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:4px}
+.marca:hover{border-color:var(--accent)}
+.card-foot{display:flex;align-items:center;gap:4px;padding:6px 10px 10px}
+.estado{border:none;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.estado.por-ver{background:var(--panel2);color:var(--muted)}
+.estado.a-ver{background:var(--warn-soft);color:var(--warn)}
+.estado.visto{background:var(--ok-soft);color:var(--ok)}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.tag{font-size:12px;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:999px;cursor:pointer;border:none}
+
+.empty{border:2px dashed var(--line);border-radius:var(--radius);padding:30px;text-align:center;color:var(--muted)}
+.empty h3{color:var(--text);margin:0 0 6px}
+.welcome{max-width:640px;margin:30px auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow)}
+.welcome ol{padding-left:20px;line-height:1.7}
+
+/* Dialogs */
+dialog{border:none;border-radius:16px;padding:0;background:var(--panel);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(10,12,18,.55)}
+.dlg{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dlg-head h3{margin:0;font-size:17px}
+.dlg-body{padding:16px 18px;overflow-y:auto}
+.dlg-foot{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line);justify-content:flex-end;flex-wrap:wrap}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.field .hint{font-size:12px;color:var(--muted);margin-top:4px}
+.field input,.field select,.field textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+.field textarea{min-height:70px;resize:vertical}
+.row{display:flex;gap:10px}
+.row>.field{flex:1}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.colors button{width:28px;height:28px;border-radius:50%;border:3px solid transparent}
+.colors button.on{border-color:var(--text)}
+
+/* Player */
+#player{width:min(1200px,calc(100vw - 24px))}
+.player-wrap{display:grid;grid-template-columns:1fr 330px;min-height:0}
+.player-video{background:#000;aspect-ratio:16/9;position:relative}
+.player-video>div,.player-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.player-side{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;max-height:min(70dvh,560px)}
+.player-side .ps-body{padding:12px 14px;overflow-y:auto;flex:1}
+.player-side h4{margin:0 0 6px;font-size:14px}
+.pm{display:flex;align-items:flex-start;gap:6px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.pm:hover{background:var(--panel2)}
+.pm b{color:var(--accent);font-variant-numeric:tabular-nums;min-width:44px}
+.pm span{flex:1}
+.pm .icon-btn{padding:2px}
+.add-marca{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:6px}
+.add-marca input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:100;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+
+@media (max-width:860px){
+  .player-wrap{grid-template-columns:1fr}
+  .player-side{border-left:none;border-top:1px solid var(--line);max-height:40dvh}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}
+  aside{position:fixed;top:0;bottom:0;left:0;width:290px;z-index:50;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.3);padding-top:max(12px,env(safe-area-inset-top))}
+  aside.open{transform:none}
+  .menu-toggle{display:inline-flex}
+  header h1{display:none}
+  main{padding:14px 12px 60px}
+  .grid{grid-template-columns:1fr}
+  .sync{display:none}
+  .hide-sm{display:none}
+}
+.scrim{display:none}
+@media (max-width:760px){ .scrim.on{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="icon-btn menu-toggle" id="menuBtn" aria-label="Menu">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <h1>🎬 Playlists de Estudo</h1>
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Procurar vídeos, descrições, marcas…" autocomplete="off">
+    </div>
+    <div class="spacer"></div>
+    <span class="sync" id="syncStatus"></span>
+    <button class="btn primary" id="addVideoBtn">＋ <span class="hide-sm">Vídeo</span></button>
+    <button class="icon-btn" id="settingsBtn" aria-label="Definições" title="Definições, cópia de segurança e sincronização">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+  <aside id="side"></aside>
+  <main id="main"></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="toast" id="toast"></div>
+
+<!-- Vídeo -->
+<dialog id="dlgVideo"><form method="dialog" class="dlg" id="formVideo">
+  <div class="dlg-head"><h3 id="dlgVideoTitle">Novo vídeo</h3><button class="icon-btn" value="cancel" formnovalidate aria-label="Fechar">✕</button></div>
+  <div class="dlg-body">
+    <div class="field">
+      <label for="fUrl">Link do YouTube</label>
+      <textarea id="fUrl" rows="2" placeholder="https://youtu.be/…" required></textarea>
+      <div class="hint" id="fUrlHint">No YouTube: Partilhar → Copiar link. Podes colar vários links, um por linha.</div>
+    </div>
+    <div class="field" id="fTitleField">
+      <label for="fTitle">Título</label>
+      <input id="fTitle" placeholder="Preenche-se sozinho se deixares vazio">
+    </div>
+    <div class="field">
+      <label for="fDesc">Descrição breve</label>
+      <textarea id="fDesc" placeholder="Ex.: Teorema de Thévenin e Norton – ver antes da TP8"></textarea>
+    </div>
+    <div class="row">
+      <div class="field"><label for="fCad">Cadeira</label><select id="fCad"></select></div>
+      <div class="field"><label for="fTema">Tema / playlist</label><select id="fTema"></select></div>
+    </div>
+    <div class="field" id="fNovoTemaField" hidden>
+      <label for="fNovoTema">Nome do novo tema</label>
+      <input id="fNovoTema" placeholder="Ex.: Teoremas de Thévenin e Norton">
+    </div>
+    <div class="field">
+      <label for="fMarcas">Marcas de tempo <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
+      <textarea id="fMarcas" placeholder="2:58 Thévenin – exemplo resolvido&#10;7:10 Norton"></textarea>
+      <div class="hint">Uma por linha: tempo e o que é. Também as podes acrescentar enquanto vês o vídeo.</div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="fEstado">Estado</label>
+        <select id="fEstado"><option value="por-ver">Por ver</option><option value="a-ver">A ver</option><option value="visto">Visto</option></select>
+      </div>
+      <div class="field"><label for="fTags">Etiquetas <span style="font-weight:400;color:var(--muted)">(opcional)</span></label>
+        <input id="fTags" placeholder="exame, revisão">
+      </div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button type="button" class="btn danger" id="delVideoBtn" style="margin-right:auto">Apagar</button>
+    <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+    <button class="btn primary" value="ok">Guardar</button>
+  </div>
+</form></dialog>
+
+<!-- Cadeira -->
+<dialog id="dlgCad"><form method="dialog" class="dlg" id="formCad">
+  <div class="dlg-head"><h3 id="dlgCadTitle">Nova cadeira</h3><button class="icon-btn" value="cancel" formnovalidate aria-label="Fechar">✕</button></div>
+  <div class="dlg-body">
+    <div class="field"><label for="cNome">Nome</label><input id="cNome" required placeholder="Ex.: FEELE"></div>
+    <div class="field"><label>Cor</label><div class="colors" id="cCores"></div></div>
+  </div>
+  <div class="dlg-foot">
+    <button type="button" class="btn danger" id="delCadBtn" style="margin-right:auto">Apagar</button>
+    <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+    <button class="btn primary" value="ok">Guardar</button>
+  </div>
+</form></dialog>
+
+<!-- Tema -->
+<dialog id="dlgTema"><form method="dialog" class="dlg" id="formTema">
+  <div class="dlg-head"><h3 id="dlgTemaTitle">Novo tema</h3><button class="icon-btn" value="cancel" formnovalidate aria-label="Fechar">✕</button></div>
+  <div class="dlg-body">
+    <div class="field"><label for="tNome">Nome do tema / playlist</label><input id="tNome" required placeholder="Ex.: Teoremas de Thévenin e Norton"></div>
+    <div class="field"><label for="tDesc">Descrição <span style="font-weight:400;color:var(--muted)">(opcional)</span></label><textarea id="tDesc" placeholder="Ex.: Matéria do 2.º teste"></textarea></div>
+    <div class="field"><label for="tCad">Cadeira</label><select id="tCad"></select></div>
+  </div>
+  <div class="dlg-foot">
+    <button type="button" class="btn danger" id="delTemaBtn" style="margin-right:auto">Apagar</button>
+    <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+    <button class="btn primary" value="ok">Guardar</button>
+  </div>
+</form></dialog>
+
+<!-- Player -->
+<dialog id="player"><div class="dlg">
+  <div class="dlg-head">
+    <h3 id="plTitle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px"></h3>
+    <div style="display:flex;gap:6px;align-items:center;flex:none">
+      <button class="estado" id="plEstado"></button>
+      <a class="btn small hide-sm" id="plYt" target="_blank" rel="noopener">Abrir no YouTube</a>
+      <button class="icon-btn" id="plClose" aria-label="Fechar">✕</button>
+    </div>
+  </div>
+  <div class="player-wrap">
+    <div class="player-video"><div id="yt"></div></div>
+    <div class="player-side">
+      <div class="ps-body">
+        <p id="plDesc" class="card-desc"></p>
+        <h4>Marcas de tempo</h4>
+        <div id="plMarcas"></div>
+      </div>
+      <form class="add-marca" id="formMarca">
+        <input id="mTexto" placeholder="O que acontece aqui?">
+        <button class="btn primary small" id="mBtn">＋ <span id="mTempo">0:00</span></button>
+      </form>
+    </div>
+  </div>
+</div></dialog>
+
+<!-- Definições -->
+<dialog id="dlgSettings"><form method="dialog" class="dlg" id="formSettings">
+  <div class="dlg-head"><h3>Definições</h3><button class="icon-btn" value="cancel" formnovalidate aria-label="Fechar">✕</button></div>
+  <div class="dlg-body">
+    <h4 style="margin:0 0 6px">☁️ Sincronizar iPad e Mac (GitHub)</h4>
+    <p class="hint" style="margin:0 0 10px;font-size:13px;color:var(--muted)">
+      Os dados ficam guardados num ficheiro do teu repositório. Tens de colar o token <b>uma vez em cada dispositivo</b>.
+      <a href="#" id="howToken">Como criar o token?</a>
+    </p>
+    <div id="tokenHelp" hidden style="background:var(--panel2);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;line-height:1.6">
+      1. GitHub → foto de perfil → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.<br>
+      2. Nome: <i>playlists</i>. Validade: a que quiseres (ex.: 1 ano).<br>
+      3. <b>Repository access</b> → <i>Only select repositories</i> → escolhe <b>videos</b>.<br>
+      4. <b>Permissions</b> → <b>Contents</b> → <i>Read and write</i>.<br>
+      5. <b>Generate token</b>, copia-o e cola-o aqui em baixo.<br>
+      ⚠️ O repositório é público: qualquer pessoa pode ver a lista de vídeos (não o token).
+    </div>
+    <div class="field"><label for="sToken">Token do GitHub</label><input id="sToken" type="password" placeholder="github_pat_…" autocomplete="off"></div>
+    <div class="row">
+      <div class="field"><label for="sRepo">Repositório</label><input id="sRepo" placeholder="utilizador/repositorio"></div>
+      <div class="field"><label for="sPath">Ficheiro</label><input id="sPath"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">
+      <button type="button" class="btn" id="syncNowBtn">↻ Sincronizar agora</button>
+      <button type="button" class="btn ghost danger" id="syncOffBtn">Desligar sincronização</button>
+    </div>
+    <h4 style="margin:0 0 6px">💾 Cópia de segurança (ex.: para o OneDrive)</h4>
+    <p class="hint" style="margin:0 0 10px;font-size:13px;color:var(--muted)">Descarrega um ficheiro com tudo e guarda-o no OneDrive. Para recuperar, importa esse ficheiro.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn" id="exportBtn">⬇︎ Exportar</button>
+      <button type="button" class="btn" id="importBtn">⬆︎ Importar</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+  </div>
+  <div class="dlg-foot"><button class="btn primary" value="ok">Guardar</button></div>
+</form></dialog>
+
+<script>
+"use strict";
+/* ===================== Dados ===================== */
+const KEY = "playlists-estudo-v1", SELKEY = "playlists-estudo-sel", SYNCKEY = "playlists-estudo-sync";
+const CORES = ["#4f46e5","#0891b2","#16a34a","#d97706","#dc2626","#db2777","#7c3aed","#64748b"];
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function seed(){
+  return { versao:1, atualizado:0, cadeiras:[
+    {id:uid(), nome:"FEELE", cor:CORES[0], temas:[]},
+    {id:uid(), nome:"MATE1", cor:CORES[1], temas:[]},
+    {id:uid(), nome:"TCIRC", cor:CORES[3], temas:[]},
+  ]};
+}
+function loadLocal(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.cadeiras)) return d; } catch(e){}
+  return seed();
+}
+let data = loadLocal();
+let sel = (()=>{ try { return JSON.parse(localStorage.getItem(SELKEY)) || {}; } catch(e){ return {}; } })();
+let filtroEstado = "todos", filtroTag = null, query = "";
+
+function persist(bump = true){
+  if (bump) data.atualizado = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e){ toast("Não foi possível guardar neste dispositivo"); }
+}
+function save(){ persist(true); render(); scheduleSync(); }
+function saveSel(){ try { localStorage.setItem(SELKEY, JSON.stringify(sel)); } catch(e){} }
+
+const findCad = id => data.cadeiras.find(c => c.id === id);
+function findTema(id){ for (const c of data.cadeiras) { const t = c.temas.find(t => t.id === id); if (t) return {cad:c, tema:t}; } return null; }
+function findVideo(id){ for (const c of data.cadeiras) for (const t of c.temas) { const v = t.videos.find(v => v.id === id); if (v) return {cad:c, tema:t, video:v}; } return null; }
+function allVideos(c){ return c.temas.flatMap(t => t.videos); }
+
+/* ===================== YouTube ===================== */
+function ytId(url){
+  url = String(url).trim();
+  const m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{11}$/.test(url)) return url;
+  return null;
+}
+function urlStart(url){
+  const m = String(url).match(/[?&#](?:t|start)=([0-9hms]+)/);
+  if (!m) return 0;
+  const v = m[1];
+  if (/^\d+$/.test(v)) return +v;
+  const h = +(v.match(/(\d+)h/)||[0,0])[1], mi = +(v.match(/(\d+)m/)||[0,0])[1], s = +(v.match(/(\d+)s/)||[0,0])[1];
+  return h*3600 + mi*60 + s;
+}
+const thumb = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+const ytLink = (id, t) => `https://www.youtube.com/watch?v=${id}${t ? "&t=" + Math.floor(t) + "s" : ""}`;
+async function fetchTitle(id){
+  try {
+    const r = await fetch(`https://noembed.com/embed?url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`);
+    const j = await r.json(); return j.title || null;
+  } catch(e){ return null; }
+}
+
+/* ===================== Tempo ===================== */
+function fmt(t){
+  t = Math.max(0, Math.floor(t)); const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60;
+  return (h ? h + ":" + String(m).padStart(2,"0") : m) + ":" + String(s).padStart(2,"0");
+}
+function parseTempo(str){
+  str = str.trim();
+  if (/^\d+$/.test(str)) return +str;
+  const p = str.split(/[:.]/).map(Number);
+  if (p.some(isNaN)) return null;
+  if (p.length === 2 && p[1] < 60) return p[0]*60 + p[1];
+  if (p.length === 3 && p[1] < 60 && p[2] < 60) return p[0]*3600 + p[1]*60 + p[2];
+  return null;
+}
+function parseMarcas(text){
+  const out = [], erros = [];
+  for (const raw of text.split("\n")) {
+    const l = raw.trim(); if (!l) continue;
+    const m = l.match(/^(\d{1,2}(?:[:.]\d{1,2}){0,2})\s*[-–—|]?\s*(.*)$/);
+    const t = m ? parseTempo(m[1]) : null;
+    if (t === null) { erros.push(l); continue; }
+    out.push({t, texto:m[2].trim()});
+  }
+  out.sort((a,b) => a.t - b.t);
+  return {marcas:out, erros};
+}
+const marcasToText = ms => ms.map(m => fmt(m.t) + " " + m.texto).join("\n");
+
+/* ===================== Render ===================== */
+const ESTADOS = {"por-ver":"Por ver", "a-ver":"A ver", "visto":"Visto ✓"};
+const PROX = {"por-ver":"a-ver", "a-ver":"visto", "visto":"por-ver"};
+
+function render(){ renderSide(); renderMain(); }
+
+function progress(videos){ const v = videos.filter(x => x.estado === "visto").length; return {v, n:videos.length, p: videos.length ? v/videos.length*100 : 0}; }
+
+function renderSide(){
+  let h = `<div class="side-title"><span>Cadeiras</span><button class="icon-btn" data-act="new-cad" title="Nova cadeira">＋</button></div>`;
+  for (const c of data.cadeiras) {
+    const pr = progress(allVideos(c));
+    const activeCad = sel.cad === c.id && !sel.tema && !query;
+    h += `<div class="cad">
+      <div class="cad-head ${activeCad ? "active" : ""}" data-act="sel-cad" data-id="${c.id}">
+        <span class="dot" style="background:${esc(c.cor)}"></span>
+        <span class="cad-name">${esc(c.nome)}</span>
+        <span class="count">${pr.v}/${pr.n}</span>
+        <button class="icon-btn" data-act="edit-cad" data-id="${c.id}" title="Editar cadeira">✎</button>
+      </div>
+      <div class="bar"><i style="width:${pr.p}%"></i></div>
+      <div class="temas">`;
+    for (const t of c.temas) {
+      const tp = progress(t.videos);
+      h += `<div class="tema-link ${sel.tema === t.id && !query ? "active" : ""}" data-act="sel-tema" data-id="${t.id}"><span>${esc(t.nome)}</span><span class="count">${tp.v}/${tp.n}</span></div>`;
+    }
+    h += `<button class="add-tema" data-act="new-tema" data-id="${c.id}">＋ Novo tema</button></div></div>`;
+  }
+  $("#side").innerHTML = h;
+}
+
+function videoCard(v, ctx){
+  const marcas = v.marcas.map((m,i) => `<button class="marca" data-act="play" data-id="${v.id}" data-t="${m.t}"><b>${fmt(m.t)}</b>${esc(m.texto)}</button>`).join("");
+  const tags = (v.tags||[]).map(t => `<button class="tag" data-act="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("");
+  return `<article class="card ${v.estado}">
+    <button class="thumb" data-act="play" data-id="${v.id}" aria-label="Ver vídeo">
+      <img loading="lazy" src="${thumb(v.yt)}" alt="">
+      ${v.estado === "visto" ? `<span class="badge-visto">✓ Visto</span>` : ""}
+      <span class="play"><b><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></b></span>
+    </button>
+    <div class="card-body">
+      ${ctx ? `<div class="crumb">${esc(ctx)}</div>` : ""}
+      <p class="card-title" data-act="play" data-id="${v.id}">${esc(v.titulo || "A obter título…")}</p>
+      ${v.descricao ? `<p class="card-desc">${esc(v.descricao)}</p>` : ""}
+      ${tags ? `<div class="tags">${tags}</div>` : ""}
+      ${marcas ? `<div class="marcas">${marcas}</div>` : ""}
+    </div>
+    <div class="card-foot">
+      <button class="estado ${v.estado}" data-act="estado" data-id="${v.id}" title="Toca para mudar">${ESTADOS[v.estado]}</button>
+      <span class="spacer"></span>
+      ${ctx ? "" : `<button class="icon-btn" data-act="up" data-id="${v.id}" title="Subir">↑</button><button class="icon-btn" data-act="down" data-id="${v.id}" title="Descer">↓</button>`}
+      <button class="icon-btn" data-act="edit-video" data-id="${v.id}" title="Editar">✎</button>
+    </div>
+  </article>`;
+}
+
+function passaFiltro(v){
+  if (filtroEstado !== "todos" && v.estado !== filtroEstado) return false;
+  if (filtroTag && !(v.tags||[]).includes(filtroTag)) return false;
+  return true;
+}
+function filtrosHTML(videos){
+  const n = e => videos.filter(v => e === "todos" || v.estado === e).length;
+  let h = `<div class="filters">`;
+  for (const [e,l] of [["todos","Todos"],["por-ver","Por ver"],["a-ver","A ver"],["visto","Vistos"]])
+    h += `<button class="chipf ${filtroEstado === e ? "on" : ""}" data-act="filtro" data-e="${e}">${l} · ${n(e)}</button>`;
+  if (filtroTag) h += `<button class="chipf on" data-act="tag-off">#${esc(filtroTag)} ✕</button>`;
+  return h + `</div>`;
+}
+
+function renderMain(){
+  const main = $("#main");
+  if (!data.cadeiras.length) {
+    main.innerHTML = `<div class="welcome"><h2>Bem-vindo 👋</h2><p>Começa por criar uma cadeira.</p><button class="btn primary" data-act="new-cad">＋ Nova cadeira</button></div>`;
+    return;
+  }
+  // Pesquisa global
+  if (query) {
+    const q = query.toLowerCase();
+    let h = `<div class="view-head"><div><div class="crumb">Pesquisa</div><h2>“${esc(query)}”</h2></div></div>`, total = 0, grid = "";
+    for (const c of data.cadeiras) for (const t of c.temas) for (const v of t.videos) {
+      const hay = [v.titulo, v.descricao, t.nome, c.nome, ...(v.tags||[]), ...v.marcas.map(m => m.texto)].join(" ").toLowerCase();
+      if (hay.includes(q) && passaFiltro(v)) { total++; grid += videoCard(v, `${c.nome} › ${t.nome}`); }
+    }
+    main.innerHTML = h + (total ? `<div class="grid">${grid}</div>` : `<div class="empty">Nada encontrado.</div>`);
+    return;
+  }
+  let cad = findCad(sel.cad), temaSel = sel.tema ? findTema(sel.tema) : null;
+  if (temaSel) cad = temaSel.cad;
+  if (!cad) { cad = data.cadeiras[0]; sel = {cad:cad.id}; saveSel(); }
+
+  if (temaSel) {
+    const t = temaSel.tema, pr = progress(t.videos);
+    const vids = t.videos.filter(passaFiltro);
+    main.innerHTML = `
+      <div class="view-head">
+        <div style="flex:1;min-width:220px">
+          <div class="crumb"><a href="#" data-act="sel-cad" data-id="${cad.id}">${esc(cad.nome)}</a> › tema</div>
+          <h2>${esc(t.nome)}</h2>
+          ${t.descricao ? `<p class="tema-desc">${esc(t.descricao)}</p>` : ""}
+          <div class="crumb" style="margin-top:6px">${pr.v} de ${pr.n} vistos</div>
+        </div>
+        <button class="btn" data-act="edit-tema" data-id="${t.id}">✎ Editar tema</button>
+        <button class="btn primary" data-act="add-video-tema" data-id="${t.id}">＋ Vídeo</button>
+      </div>
+      ${filtrosHTML(t.videos)}
+      ${t.videos.length ? (vids.length ? `<div class="grid">${vids.map(v => videoCard(v)).join("")}</div>` : `<div class="empty">Nenhum vídeo com este filtro.</div>`)
+        : `<div class="empty"><h3>Ainda sem vídeos</h3><p>Copia o link no YouTube (Partilhar → Copiar link) e adiciona-o aqui.</p><button class="btn primary" data-act="add-video-tema" data-id="${t.id}">＋ Adicionar vídeo</button></div>`}`;
+    return;
+  }
+  // Vista da cadeira: todos os temas
+  const pr = progress(allVideos(cad));
+  let h = `<div class="view-head">
+      <div style="flex:1;min-width:220px"><div class="crumb">Cadeira</div><h2><span class="dot" style="display:inline-block;background:${esc(cad.cor)};margin-right:8px"></span>${esc(cad.nome)}</h2>
+      <div class="crumb" style="margin-top:6px">${cad.temas.length} temas · ${pr.v} de ${pr.n} vídeos vistos</div></div>
+      <button class="btn" data-act="new-tema" data-id="${cad.id}">＋ Tema</button>
+    </div>`;
+  if (!cad.temas.length) {
+    h += `<div class="empty"><h3>Cria o primeiro tema</h3><p>Um tema é uma playlist: por exemplo “Teoremas de Thévenin e Norton”.</p><button class="btn primary" data-act="new-tema" data-id="${cad.id}">＋ Novo tema</button></div>`;
+  } else {
+    h += filtrosHTML(allVideos(cad));
+    for (const t of cad.temas) {
+      const vids = t.videos.filter(passaFiltro), tp = progress(t.videos);
+      if (!vids.length && (filtroEstado !== "todos" || filtroTag)) continue;
+      h += `<div class="section">
+        <h3><a href="#" data-act="sel-tema" data-id="${t.id}" style="color:inherit;text-decoration:none">${esc(t.nome)}</a>
+          <span class="count">${tp.v}/${tp.n}</span>
+          <button class="icon-btn" data-act="add-video-tema" data-id="${t.id}" title="Adicionar vídeo a este tema">＋</button></h3>
+        ${t.descricao ? `<p class="sub">${esc(t.descricao)}</p>` : ""}
+        ${vids.length ? `<div class="grid">${vids.map(v => videoCard(v)).join("")}</div>` : `<div class="empty" style="padding:16px">Sem vídeos. <a href="#" data-act="add-video-tema" data-id="${t.id}">Adicionar</a></div>`}
+      </div>`;
+    }
+  }
+  main.innerHTML = h;
+}
+
+/* ===================== Ações ===================== */
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  if (el.tagName === "A") e.preventDefault();
+  e.stopPropagation();
+  switch (act) {
+    case "sel-cad": sel = {cad:id}; clearQuery(); filtroTag = null; saveSel(); closeMenu(); render(); $("#main").scrollTop = 0; break;
+    case "sel-tema": sel = {cad:findTema(id).cad.id, tema:id}; clearQuery(); filtroTag = null; saveSel(); closeMenu(); render(); $("#main").scrollTop = 0; break;
+    case "new-cad": openCad(); break;
+    case "edit-cad": openCad(id); break;
+    case "new-tema": openTema(null, id); break;
+    case "edit-tema": openTema(id); break;
+    case "add-video-tema": openVideo(null, id); break;
+    case "edit-video": openVideo(id); break;
+    case "play": openPlayer(id, el.dataset.t != null ? +el.dataset.t : null); break;
+    case "estado": { const f = findVideo(id); f.video.estado = PROX[f.video.estado]; save(); break; }
+    case "up": case "down": {
+      const f = findVideo(id), arr = f.tema.videos, i = arr.indexOf(f.video), j = act === "up" ? i-1 : i+1;
+      if (j >= 0 && j < arr.length) { [arr[i], arr[j]] = [arr[j], arr[i]]; save(); } break;
+    }
+    case "filtro": filtroEstado = el.dataset.e; renderMain(); break;
+    case "tag": filtroTag = el.dataset.tag; renderMain(); break;
+    case "tag-off": filtroTag = null; renderMain(); break;
+  }
+});
+function clearQuery(){ query = ""; $("#q").value = ""; }
+$("#q").addEventListener("input", e => { query = e.target.value.trim(); render(); });
+$("#menuBtn").onclick = () => { $("#side").classList.add("open"); $("#scrim").classList.add("on"); };
+$("#scrim").onclick = closeMenu;
+function closeMenu(){ $("#side").classList.remove("open"); $("#scrim").classList.remove("on"); }
+$("#addVideoBtn").onclick = () => openVideo(null, sel.tema || null);
+
+let toastT;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+
+/* ---- Cadeira ---- */
+let editCad = null, corEscolhida = CORES[0];
+function openCad(id){
+  editCad = id ? findCad(id) : null;
+  $("#dlgCadTitle").textContent = editCad ? "Editar cadeira" : "Nova cadeira";
+  $("#cNome").value = editCad ? editCad.nome : "";
+  corEscolhida = editCad ? editCad.cor : CORES[data.cadeiras.length % CORES.length];
+  drawCores(); $("#delCadBtn").hidden = !editCad;
+  $("#dlgCad").returnValue = ""; $("#dlgCad").showModal();
+}
+function drawCores(){
+  $("#cCores").innerHTML = CORES.map(c => `<button type="button" style="background:${c}" class="${c === corEscolhida ? "on" : ""}" data-cor="${c}"></button>`).join("");
+}
+$("#cCores").addEventListener("click", e => { const b = e.target.closest("[data-cor]"); if (b) { corEscolhida = b.dataset.cor; drawCores(); } });
+$("#dlgCad").addEventListener("close", () => {
+  if ($("#dlgCad").returnValue !== "ok") return;
+  const nome = $("#cNome").value.trim(); if (!nome) return;
+  if (editCad) { editCad.nome = nome; editCad.cor = corEscolhida; }
+  else { const c = {id:uid(), nome, cor:corEscolhida, temas:[]}; data.cadeiras.push(c); sel = {cad:c.id}; saveSel(); }
+  save();
+});
+$("#delCadBtn").onclick = () => {
+  const n = allVideos(editCad).length;
+  if (!confirm(`Apagar a cadeira “${editCad.nome}”${n ? ` e os ${n} vídeos dela` : ""}?`)) return;
+  data.cadeiras = data.cadeiras.filter(c => c !== editCad); sel = {}; saveSel();
+  $("#dlgCad").close(); save();
+};
+
+/* ---- Tema ---- */
+let editTema = null;
+function fillCadSelect(selEl, value){
+  selEl.innerHTML = data.cadeiras.map(c => `<option value="${c.id}" ${c.id === value ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
+}
+function openTema(id, cadId){
+  const f = id ? findTema(id) : null; editTema = f;
+  $("#dlgTemaTitle").textContent = f ? "Editar tema" : "Novo tema";
+  $("#tNome").value = f ? f.tema.nome : "";
+  $("#tDesc").value = f ? (f.tema.descricao || "") : "";
+  fillCadSelect($("#tCad"), f ? f.cad.id : (cadId || sel.cad || data.cadeiras[0]?.id));
+  $("#delTemaBtn").hidden = !f;
+  $("#dlgTema").returnValue = ""; $("#dlgTema").showModal();
+}
+$("#dlgTema").addEventListener("close", () => {
+  if ($("#dlgTema").returnValue !== "ok") return;
+  const nome = $("#tNome").value.trim(), descricao = $("#tDesc").value.trim(), cad = findCad($("#tCad").value);
+  if (!nome || !cad) return;
+  if (editTema) {
+    Object.assign(editTema.tema, {nome, descricao});
+    if (editTema.cad !== cad) { editTema.cad.temas = editTema.cad.temas.filter(t => t !== editTema.tema); cad.temas.push(editTema.tema); }
+    sel = {cad:cad.id, tema:editTema.tema.id};
+  } else {
+    const t = {id:uid(), nome, descricao, videos:[]}; cad.temas.push(t); sel = {cad:cad.id, tema:t.id};
+  }
+  saveSel(); save();
+});
+$("#delTemaBtn").onclick = () => {
+  const n = editTema.tema.videos.length;
+  if (!confirm(`Apagar o tema “${editTema.tema.nome}”${n ? ` e os ${n} vídeos dele` : ""}?`)) return;
+  editTema.cad.temas = editTema.cad.temas.filter(t => t !== editTema.tema); sel = {cad:editTema.cad.id}; saveSel();
+  $("#dlgTema").close(); save();
+};
+
+/* ---- Vídeo ---- */
+let editVid = null;
+function fillTemaSelect(cadId, value){
+  const c = findCad(cadId);
+  const opts = (c?.temas || []).map(t => `<option value="${t.id}" ${t.id === value ? "selected" : ""}>${esc(t.nome)}</option>`).join("");
+  $("#fTema").innerHTML = opts + `<option value="__novo" ${!c?.temas.length ? "selected" : ""}>＋ Novo tema…</option>`;
+  $("#fNovoTemaField").hidden = $("#fTema").value !== "__novo";
+}
+$("#fCad").onchange = () => fillTemaSelect($("#fCad").value, null);
+$("#fTema").onchange = () => { $("#fNovoTemaField").hidden = $("#fTema").value !== "__novo"; };
+$("#fUrl").addEventListener("input", () => {
+  const n = $("#fUrl").value.split("\n").filter(l => l.trim()).length;
+  $("#fTitleField").hidden = !editVid && n > 1;
+});
+
+function openVideo(id, temaId){
+  if (!data.cadeiras.length) { openCad(); return; }
+  const f = id ? findVideo(id) : null; editVid = f;
+  const tf = !f && temaId ? findTema(temaId) : null;
+  $("#dlgVideoTitle").textContent = f ? "Editar vídeo" : "Novo vídeo";
+  $("#fUrl").value = f ? ytLink(f.video.yt) : "";
+  $("#fUrl").rows = f ? 1 : 2;
+  $("#fUrlHint").hidden = !!f;
+  $("#fTitle").value = f ? f.video.titulo : "";
+  $("#fTitleField").hidden = false;
+  $("#fDesc").value = f ? f.video.descricao : "";
+  $("#fMarcas").value = f ? marcasToText(f.video.marcas) : "";
+  $("#fEstado").value = f ? f.video.estado : "por-ver";
+  $("#fTags").value = f ? (f.video.tags||[]).join(", ") : "";
+  $("#fNovoTema").value = "";
+  const cadId = f ? f.cad.id : tf ? tf.cad.id : (sel.cad || data.cadeiras[0].id);
+  fillCadSelect($("#fCad"), cadId);
+  fillTemaSelect(cadId, f ? f.tema.id : tf ? tf.tema.id : (sel.tema || findCad(cadId)?.temas[0]?.id));
+  $("#delVideoBtn").hidden = !f;
+  $("#dlgVideo").returnValue = ""; $("#dlgVideo").showModal();
+  if (!f) setTimeout(() => $("#fUrl").focus(), 50);
+}
+$("#formVideo").addEventListener("submit", e => {
+  if (e.submitter?.value !== "ok") return;
+  const links = $("#fUrl").value.split("\n").map(l => l.trim()).filter(Boolean);
+  const ids = links.map(ytId);
+  if (!links.length || ids.some(x => !x)) { e.preventDefault(); toast("Há um link que não é do YouTube"); return; }
+  const {erros} = parseMarcas($("#fMarcas").value);
+  if (erros.length) { e.preventDefault(); toast(`Marca inválida: “${erros[0]}” (usa m:ss, segundos até 59)`); return; }
+  if ($("#fTema").value === "__novo" && !$("#fNovoTema").value.trim()) { e.preventDefault(); toast("Escreve o nome do novo tema"); return; }
+});
+$("#dlgVideo").addEventListener("close", () => {
+  if ($("#dlgVideo").returnValue !== "ok") return;
+  const cad = findCad($("#fCad").value);
+  let tema;
+  if ($("#fTema").value === "__novo") { tema = {id:uid(), nome:$("#fNovoTema").value.trim(), descricao:"", videos:[]}; cad.temas.push(tema); }
+  else tema = cad.temas.find(t => t.id === $("#fTema").value);
+  const links = $("#fUrl").value.split("\n").map(l => l.trim()).filter(Boolean);
+  const {marcas} = parseMarcas($("#fMarcas").value);
+  const base = {
+    descricao: $("#fDesc").value.trim(),
+    estado: $("#fEstado").value,
+    tags: $("#fTags").value.split(",").map(s => s.trim().replace(/^#/, "")).filter(Boolean),
+  };
+  const porBuscar = [];
+  if (editVid) {
+    const v = editVid.video;
+    Object.assign(v, base, {marcas, titulo:$("#fTitle").value.trim(), yt:ytId(links[0])});
+    if (editVid.tema !== tema) { editVid.tema.videos = editVid.tema.videos.filter(x => x !== v); tema.videos.push(v); }
+    if (!v.titulo) porBuscar.push(v);
+  } else {
+    for (const l of links) {
+      const yt = ytId(l), ms = links.length === 1 ? marcas.slice() : [];
+      const st = urlStart(l);
+      if (st && !ms.some(m => m.t === st)) { ms.push({t:st, texto:"Início"}); ms.sort((a,b) => a.t - b.t); }
+      const v = {id:uid(), yt, titulo: links.length === 1 ? $("#fTitle").value.trim() : "", marcas:ms, criado:Date.now(), ...base, tags:[...base.tags]};
+      tema.videos.push(v);
+      if (!v.titulo) porBuscar.push(v);
+    }
+    toast(links.length > 1 ? `${links.length} vídeos adicionados` : "Vídeo adicionado");
+  }
+  sel = {cad:cad.id, tema:tema.id}; saveSel(); save();
+  porBuscar.forEach(async v => { const t = await fetchTitle(v.yt); v.titulo = t || "Vídeo do YouTube"; save(); });
+});
+$("#delVideoBtn").onclick = () => {
+  if (!confirm("Apagar este vídeo?")) return;
+  editVid.tema.videos = editVid.tema.videos.filter(v => v !== editVid.video);
+  $("#dlgVideo").close(); save();
+};
+
+/* ---- Player ---- */
+let ytPlayer = null, ytReady = null, curVid = null, tick = null;
+function loadYT(){
+  if (ytReady) return ytReady;
+  ytReady = new Promise((res, rej) => {
+    window.onYouTubeIframeAPIReady = res;
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.onerror = rej;
+    document.head.appendChild(s);
+    setTimeout(() => rej(new Error("timeout")), 8000);
+  });
+  return ytReady;
+}
+async function openPlayer(id, t){
+  const f = findVideo(id); if (!f) return;
+  curVid = f.video;
+  const start = t ?? 0;
+  if (curVid.estado === "por-ver") { curVid.estado = "a-ver"; save(); }
+  drawPlayerInfo();
+  $("#player").showModal();
+  try {
+    await loadYT();
+    if (!ytPlayer) {
+      ytPlayer = new YT.Player("yt", {videoId:curVid.yt, playerVars:{start:Math.floor(start), autoplay:1, rel:0, playsinline:1, modestbranding:1}});
+    } else ytPlayer.loadVideoById({videoId:curVid.yt, startSeconds:start});
+  } catch(e) {
+    ytPlayer = null;
+    $(".player-video").innerHTML = `<iframe src="https://www.youtube.com/embed/${curVid.yt}?start=${Math.floor(start)}&autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  }
+  clearInterval(tick);
+  tick = setInterval(() => { $("#mTempo").textContent = fmt(curTime()); }, 500);
+}
+function curTime(){ try { return ytPlayer?.getCurrentTime?.() || 0; } catch(e){ return 0; } }
+function drawPlayerInfo(){
+  const v = curVid;
+  $("#plTitle").textContent = v.titulo || "Vídeo";
+  $("#plDesc").textContent = v.descricao || "";
+  $("#plDesc").hidden = !v.descricao;
+  $("#plYt").href = ytLink(v.yt);
+  const e = $("#plEstado"); e.className = "estado " + v.estado; e.textContent = ESTADOS[v.estado];
+  $("#plMarcas").innerHTML = v.marcas.length ? v.marcas.map((m,i) => `<div class="pm" data-seek="${m.t}"><b>${fmt(m.t)}</b><span>${esc(m.texto) || "<i style='color:var(--muted)'>sem descrição</i>"}</span><button class="icon-btn" data-delm="${i}" title="Apagar marca">✕</button></div>`).join("")
+    : `<p class="crumb">Ainda sem marcas. Pausa no momento importante, escreve o que é e carrega em ＋.</p>`;
+}
+$("#plMarcas").addEventListener("click", e => {
+  const d = e.target.closest("[data-delm]");
+  if (d) { curVid.marcas.splice(+d.dataset.delm, 1); save(); drawPlayerInfo(); return; }
+  const s = e.target.closest("[data-seek]");
+  if (s) { const t = +s.dataset.seek; if (ytPlayer?.seekTo) { ytPlayer.seekTo(t, true); ytPlayer.playVideo?.(); } else window.open(ytLink(curVid.yt, t), "_blank"); }
+});
+$("#formMarca").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!ytPlayer?.getCurrentTime) { toast("Abre no YouTube para marcar tempos"); return; }
+  const t = Math.floor(curTime());
+  curVid.marcas.push({t, texto:$("#mTexto").value.trim()});
+  curVid.marcas.sort((a,b) => a.t - b.t);
+  $("#mTexto").value = ""; save(); drawPlayerInfo(); toast("Marca em " + fmt(t));
+});
+$("#plEstado").onclick = () => { curVid.estado = PROX[curVid.estado]; save(); drawPlayerInfo(); };
+$("#plClose").onclick = () => $("#player").close();
+$("#player").addEventListener("close", () => { clearInterval(tick); try { ytPlayer?.pauseVideo?.(); } catch(e){} if (!ytPlayer) $(".player-video").innerHTML = `<div id="yt"></div>`; });
+
+/* ===================== Sincronização GitHub ===================== */
+function syncCfg(){
+  let c = {}; try { c = JSON.parse(localStorage.getItem(SYNCKEY)) || {}; } catch(e){}
+  const owner = location.hostname.endsWith("github.io") ? location.hostname.split(".")[0] : "lucaslopeslacerda";
+  return {token:"", repo:`${owner}/videos`, path:"dados/playlists.json", ...c};
+}
+let cfg = syncCfg(), remoteSha = null, syncTimer = null, syncing = false;
+function setStatus(txt, err){ const s = $("#syncStatus"); s.textContent = txt; s.classList.toggle("err", !!err); }
+const b64enc = str => { const b = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+async function gh(method, body){
+  const url = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.path.split("/").map(encodeURIComponent).join("/")}`;
+  const r = await fetch(url + (method === "GET" ? `?t=${Date.now()}` : ""), {
+    method, headers:{Authorization:`Bearer ${cfg.token}`, Accept:"application/vnd.github+json", "Content-Type":"application/json"},
+    body: body ? JSON.stringify(body) : undefined, cache:"no-store"
+  });
+  return r;
+}
+async function pull(){
+  const r = await gh("GET");
+  if (r.status === 404) { remoteSha = null; return null; }
+  if (!r.ok) throw new Error(r.status === 401 ? "token inválido" : r.status === 403 ? "sem permissão" : "erro " + r.status);
+  const j = await r.json(); remoteSha = j.sha;
+  return JSON.parse(b64dec(j.content));
+}
+async function push(){
+  const body = {message:"Atualizar playlists", content:b64enc(JSON.stringify(data, null, 1))};
+  if (remoteSha) body.sha = remoteSha;
+  let r = await gh("PUT", body);
+  if (r.status === 409 || r.status === 422) { await pull(); body.sha = remoteSha; r = await gh("PUT", body); }
+  if (!r.ok) throw new Error("erro " + r.status);
+  remoteSha = (await r.json()).content.sha;
+}
+async function syncNow(manual){
+  if (!cfg.token) { setStatus(""); if (manual) toast("Cola primeiro o token"); return; }
+  if (syncing) return; syncing = true; setStatus("A sincronizar…");
+  try {
+    const remote = await pull();
+    if (remote && Array.isArray(remote.cadeiras) && (remote.atualizado || 0) > (data.atualizado || 0)) {
+      data = remote; persist(false); render();
+    } else if (!remote || (data.atualizado || 0) > (remote.atualizado || 0)) {
+      await push();
+    }
+    setStatus("☁︎ Sincronizado " + new Date().toLocaleTimeString("pt-PT", {hour:"2-digit", minute:"2-digit"}));
+    if (manual) toast("Sincronizado");
+  } catch(e) { setStatus("☁︎ Erro: " + e.message, true); if (manual) toast("Erro na sincronização: " + e.message); }
+  syncing = false;
+}
+function scheduleSync(){ if (!cfg.token) return; clearTimeout(syncTimer); setStatus("☁︎ Por guardar…"); syncTimer = setTimeout(() => syncNow(), 1500); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+
+/* ---- Definições ---- */
+$("#settingsBtn").onclick = () => {
+  $("#sToken").value = cfg.token; $("#sRepo").value = cfg.repo; $("#sPath").value = cfg.path;
+  $("#dlgSettings").returnValue = ""; $("#dlgSettings").showModal();
+};
+$("#howToken").onclick = e => { e.preventDefault(); $("#tokenHelp").hidden = !$("#tokenHelp").hidden; };
+function saveCfgFromForm(){
+  cfg = {token:$("#sToken").value.trim(), repo:$("#sRepo").value.trim() || cfg.repo, path:$("#sPath").value.trim() || "dados/playlists.json"};
+  remoteSha = null;
+  try { localStorage.setItem(SYNCKEY, JSON.stringify(cfg)); } catch(e){}
+}
+$("#dlgSettings").addEventListener("close", () => { if ($("#dlgSettings").returnValue === "ok") { saveCfgFromForm(); syncNow(true); } });
+$("#syncNowBtn").onclick = () => { saveCfgFromForm(); syncNow(true); };
+$("#syncOffBtn").onclick = () => { $("#sToken").value = ""; saveCfgFromForm(); setStatus(""); toast("Sincronização desligada neste dispositivo"); };
+$("#exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(data, null, 1)], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `playlists-${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("#importBtn").onclick = () => $("#importFile").click();
+$("#importFile").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!Array.isArray(d.cadeiras)) throw 0;
+    if (!confirm("Substituir tudo o que está nesta página pelo conteúdo do ficheiro?")) return;
+    data = d; sel = {}; saveSel(); save(); $("#dlgSettings").close(); toast("Importado");
+  } catch(err) { toast("Este ficheiro não é uma cópia válida"); }
+  e.target.value = "";
+};
+
+/* ===================== Início ===================== */
+render();
+syncNow();
+</script>
+</body>
+</html>
