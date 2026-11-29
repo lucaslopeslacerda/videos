@@ -919,33 +919,46 @@ $("#importFile").onchange = async e => {
   e.target.value = "";
 };
 
-/* ===================== Estudar o vídeo com IA (Gemini) ===================== */
-let esVid = null, esTab = "notas", esEspera = "", esErro = "", esConversa = [], esVistas = {};
+/* ===================== Estudar o vídeo com IA (à escolha) ===================== */
+/* O Gemini vê o vídeo pelo link. As outras IAs (ChatGPT, Claude, Qwen, DeepSeek) leem a transcrição que colas. */
+let esForn = (() => { try { return localStorage.getItem("videoteca-ia") || ""; } catch (e) { return ""; } })();
+function iaEstudo(){
+  if (IA.FORNECEDORES[esForn] && IA.chave(esForn)) return esForn;
+  return IA.fornecedorVideo() || IA.comChave()[0] || null;
+}
+const veVideo = f => IA.FORNECEDORES[f].api === "gemini";
+function fonteVideo(v, f){
+  if (veVideo(f)) return { tipo: "youtube", url: urlVideo(v) };
+  return { tipo: "texto", texto: "Transcrição do vídeo «" + (v.titulo || "") + "» (os números são os tempos MM:SS):\n" + v.transcricao };
+}
+let esTrans = false, esVid = null, esTab = "notas", esEspera = "", esErro = "", esConversa = [], esVistas = {};
 function abrirEstudo(tab){
   if (!curVid) return;
-  esVid = curVid; esTab = tab; esErro = ""; esConversa = []; esVistas = {};
+  esVid = curVid; esTab = tab; esErro = ""; esTrans = false; esConversa = []; esVistas = {};
   $("#esTitulo").textContent = esVid.titulo || "Estudar o vídeo";
   if (!$("#dlgEstudo").open) $("#dlgEstudo").showModal();
   desenharEstudo();
-  if (!esVid.notasIA && !esEspera) gerarEstudo();
+  const f = iaEstudo();
+  if (!esVid.notasIA && !esEspera && f && (veVideo(f) || esVid.transcricao)) gerarEstudo();
 }
 $("#plNotas").onclick = () => abrirEstudo("notas");
 $("#plPerg").onclick = () => abrirEstudo("perguntas");
 $("#esFechar").onclick = () => $("#dlgEstudo").close();
 document.querySelectorAll(".tabs-e button").forEach(b => b.onclick = () => { esTab = b.dataset.tab; desenharEstudo(); });
 const urlVideo = v => "https://www.youtube.com/watch?v=" + v.yt;
-const PROMPT_ESTUDO = `Vê esta aula/vídeo e prepara material de estudo para um estudante do 1.º ano de engenharia (ISEP, Portugal) que aprende melhor de forma visual e com exercícios. Português de Portugal; matemática em LaTeX entre $…$.
+const PROMPT_ESTUDO = `Vê esta aula/vídeo (ou lê a transcrição dela) e prepara material de estudo para um estudante do 1.º ano de engenharia (ISEP, Portugal) que aprende melhor de forma visual e com exercícios. Português de Portugal; matemática em LaTeX entre $…$.
 Responde só com JSON:
 {"resumo": "Markdown com: ## Ideias principais (3 a 6 pontos) ## Fórmulas e conceitos ## Exemplo resolvido no vídeo (passos, se houver) ## O que rever depois",
  "marcas": [{"t": "MM:SS", "texto": "momento-chave em até 8 palavras"}] (5 a 12, por ordem),
  "perguntas": [{"pergunta": "pergunta de aplicação (não de decorar)", "resposta": "resposta curta", "t": "MM:SS onde o vídeo explica"}] (5 a 8)}`;
 async function gerarEstudo(){
   const v = esVid; if (!v) return;
-  const f = IA.fornecedorVideo();
-  if (!f) { esErro = "Para isto é preciso uma chave do Gemini (gratuito ou pago). Abre ⚙ Definições."; desenharEstudo(); return; }
+  const f = iaEstudo();
+  if (!f) { esErro = "Escolhe a IA e cola a chave em ⚙ Definições (o Gemini é gratuito)."; desenharEstudo(); return; }
+  if (!veVideo(f) && !v.transcricao) { esErro = ""; esTab = "notas"; esTrans = true; desenharEstudo(); return; }
   esEspera = "gerar"; esErro = ""; desenharEstudo();
   try {
-    const j = await IA.pedirJson({ fornecedor: f, mensagens: [{ role: "user", conteudo: [{ tipo: "youtube", url: urlVideo(v) }, { tipo: "texto", texto: PROMPT_ESTUDO + (v.descricao ? "\nNota do aluno sobre o vídeo: " + v.descricao : "") }] }], maxTokens: 8000 });
+    const j = await IA.pedirJson({ fornecedor: f, mensagens: [{ role: "user", conteudo: [fonteVideo(v, f), { tipo: "texto", texto: PROMPT_ESTUDO + (v.descricao ? "\nNota do aluno sobre o vídeo: " + v.descricao : "") }] }], maxTokens: 8000 });
     v.notasIA = { md: String(j.resumo || "").trim(), data: new Date().toISOString().slice(0, 10), ia: IA.FORNECEDORES[f].nome + " · " + IA.modelo(f) };
     v.perguntas = (j.perguntas || []).filter(q => q && q.pergunta).map(q => ({ pergunta: q.pergunta, resposta: q.resposta || "", t: parseTempo(String(q.t || "")) }));
     let novas = 0;
@@ -960,13 +973,14 @@ async function gerarEstudo(){
   esEspera = ""; desenharEstudo();
 }
 async function perguntarVideo(texto){
-  const v = esVid, f = IA.fornecedorVideo(); texto = (texto || "").trim();
+  const v = esVid, f = iaEstudo(); texto = (texto || "").trim();
   if (!v || !texto || esEspera) return;
-  if (!f) { esErro = "Para isto é preciso uma chave do Gemini (gratuito ou pago). Abre ⚙ Definições."; desenharEstudo(); return; }
+  if (!f) { esErro = "Escolhe a IA e cola a chave em ⚙ Definições (o Gemini é gratuito)."; desenharEstudo(); return; }
+  if (!veVideo(f) && !v.transcricao) { esErro = "O " + IA.FORNECEDORES[f].nome + " não vê vídeos: cola primeiro a transcrição no separador Notas da aula."; desenharEstudo(); return; }
   esConversa.push({ role: "user", texto }); esEspera = "perguntar"; esErro = ""; desenharEstudo();
   try {
-    const hist = esConversa.map((m, i) => ({ role: m.role, conteudo: i === 0 ? [{ tipo: "youtube", url: urlVideo(v) }, { tipo: "texto", texto: m.texto }] : m.texto }));
-    const r = await IA.pedir({ fornecedor: f, sistema: "Respondes a dúvidas sobre o vídeo enviado, como um explicador paciente. Português de Portugal, respostas curtas (até 150 palavras). Indica o minuto do vídeo (MM:SS) onde a resposta aparece. Matemática em $…$.", mensagens: hist, maxTokens: 1500 });
+    const hist = esConversa.map((m, i) => ({ role: m.role, conteudo: i === 0 ? [fonteVideo(v, f), { tipo: "texto", texto: m.texto }] : m.texto }));
+    const r = await IA.pedir({ fornecedor: f, sistema: "Respondes a dúvidas sobre o vídeo enviado (ou a transcrição dele), como um explicador paciente. Português de Portugal, respostas curtas (até 150 palavras). Indica o minuto do vídeo (MM:SS) onde a resposta aparece. Matemática em $…$.", mensagens: hist, maxTokens: 1500 });
     esConversa.push({ role: "assistant", texto: r.trim() });
   } catch (e) { esErro = e.message; }
   esEspera = ""; desenharEstudo();
@@ -985,8 +999,14 @@ function desenharEstudo(){
   document.querySelectorAll(".tabs-e button").forEach(b => b.classList.toggle("on", b.dataset.tab === esTab));
   const C = $("#esCorpo"), Pe = $("#esPe");
   let h = esErro ? `<div class="empty" style="border-color:var(--danger);color:var(--danger);margin-bottom:10px">${esc(esErro)}</div>` : "";
+  const fA = iaEstudo(), precisaTrans = fA && !veVideo(fA);
   if (esTab === "notas") {
-    if (esEspera === "gerar") h += `<p class="estudo-vazio">A IA está a ver o vídeo… (num vídeo longo pode levar 1 a 2 minutos)</p>`;
+    if (esEspera === "gerar") h += `<p class="estudo-vazio">${precisaTrans ? "A IA está a ler a transcrição…" : "A IA está a ver o vídeo… (num vídeo longo pode levar 1 a 2 minutos)"}</p>`;
+    else if (precisaTrans && (esTrans || (!v.transcricao && !v.notasIA))) h += `<div class="perg"><b>O ${esc(IA.FORNECEDORES[fA].nome)} não vê vídeos: cola a transcrição.</b>
+      <ol style="margin:6px 0 8px 18px;padding:0;font-size:13px;line-height:1.6"><li>Abre o vídeo no YouTube (no browser do Mac ou do iPad, não na app).</li><li>Por baixo do vídeo, na descrição, carrega em <b>Mostrar transcrição</b>.</li><li>Seleciona o texto todo da transcrição (com os tempos), copia e cola aqui.</li></ol>
+      <a class="btn small" href="${urlVideo(v)}" target="_blank" rel="noopener">Abrir no YouTube ↗</a>
+      <textarea id="esTrans" rows="8" placeholder="0:00 Olá a todos…" style="width:100%;margin-top:8px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font:inherit;font-size:13px">${esc(v.transcricao || "")}</textarea>
+      <div style="margin-top:6px"><button class="btn primary small" id="esTransOk">Usar esta transcrição e gerar</button></div></div>`;
     else if (v.notasIA) h += `<div class="md">${IA.markdown(v.notasIA.md)}</div><p class="crumb" style="margin-top:12px">Gerado a ${esc(v.notasIA.data)} com ${esc(v.notasIA.ia || "Gemini")}. Confirma no vídeo antes de estudar por aqui.</p>`;
     else h += `<p class="estudo-vazio">Ainda sem notas.</p>`;
   } else if (esTab === "perguntas") {
@@ -1004,9 +1024,19 @@ function desenharEstudo(){
   C.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => { esVistas[+b.dataset.ver] = true; desenharEstudo(); });
   C.querySelectorAll("[data-ir]").forEach(b => b.onclick = () => { const t = +b.dataset.ir; $("#dlgEstudo").close(); if (ytPlayer?.seekTo) { ytPlayer.seekTo(t, true); ytPlayer.playVideo?.(); } else window.open(ytLink(v.yt, t), "_blank"); });
   const fm = C.querySelector("#esForm"); if (fm) fm.onsubmit = e => { e.preventDefault(); const t = $("#esIn").value; perguntarVideo(t); };
-  Pe.innerHTML = `<button class="btn" id="esGerar" ${esEspera ? "disabled" : ""}>${v.notasIA ? "↻ Gerar de novo" : "Gerar notas e perguntas"}</button>
+  const opIA = IA.ORDEM.map(f => `<option value="${f}" ${f === fA ? "selected" : ""} ${IA.chave(f) ? "" : "disabled"}>${esc(IA.FORNECEDORES[f].nome)}${f === "geminipago" ? " pago" : ""}${IA.chave(f) ? (veVideo(f) ? " · vê o vídeo" : " · usa transcrição") : " · sem chave"}</option>`).join("");
+  Pe.innerHTML = `<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-right:auto">IA <select id="esIA" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2)" ${esEspera ? "disabled" : ""}>${opIA}</select></label>
+    ${precisaTrans && !esTrans && (v.transcricao || v.notasIA) ? `<button class="btn" id="esTransEd" ${esEspera ? "disabled" : ""}>${v.transcricao ? "Trocar transcrição" : "Colar transcrição"}</button>` : ""}
+    <button class="btn" id="esGerar" ${esEspera ? "disabled" : ""}>${v.notasIA ? "↻ Gerar de novo" : "Gerar notas e perguntas"}</button>
     <button class="btn" id="esCopiar" ${v.notasIA ? "" : "disabled"}>Copiar para o Obsidian</button>`;
   $("#esGerar").onclick = gerarEstudo;
+  $("#esIA").onchange = e => { esForn = e.target.value; try { localStorage.setItem("videoteca-ia", esForn); } catch (er) {} esErro = ""; desenharEstudo(); };
+  const ed = $("#esTransEd"); if (ed) ed.onclick = () => { esTrans = true; esTab = "notas"; desenharEstudo(); };
+  const ok = $("#esTransOk"); if (ok) ok.onclick = () => {
+    const t = $("#esTrans").value.trim();
+    if (t.length < 50) { esErro = "A transcrição parece vazia ou demasiado curta."; desenharEstudo(); return; }
+    v.transcricao = t; esTrans = false; save(); gerarEstudo();
+  };
   $("#esCopiar").onclick = () => navigator.clipboard?.writeText(markdownObsidian(v)).then(() => toast("Copiado: cola numa nota do Obsidian"), () => toast("Não deu para copiar"));
   IA.matematica(C);
   if (esTab === "perguntar") { const i = $("#esIn"); if (i && !esEspera) i.focus(); }
