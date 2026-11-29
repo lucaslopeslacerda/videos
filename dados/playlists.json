@@ -1,0 +1,42 @@
+{
+ "versao": 1,
+ "atualizado": 1795970345564,
+ "cadeiras": [
+  {
+   "id": "oltja319abpr",
+   "nome": "FEELE",
+   "cor": "#4f46e5",
+   "temas": [
+    {
+     "id": "qo8ugod5bkom",
+     "nome": "Teorema de Thevenin",
+     "descricao": "",
+     "videos": [
+      {
+       "id": "e20weg6rcejd",
+       "yt": "zTDgziJC-q8",
+       "titulo": "Thevenin's Theorem - Circuit Analysis",
+       "marcas": [],
+       "criado": 1795970297497,
+       "descricao": "",
+       "estado": "a-ver",
+       "tags": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ew9985lvabpr",
+   "nome": "MATE1",
+   "cor": "#0891b2",
+   "temas": []
+  },
+  {
+   "id": "0rasrvbfabpr",
+   "nome": "TCIRC",
+   "cor": "#d97706",
+   "temas": []
+  }
+ ]
+}
