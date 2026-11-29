@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-title" content="Videoteca">
 <meta name="theme-color" content="#14161c">
 <title>Videoteca</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <style>
 :root{
   --bg:#f5f6f8; --panel:#ffffff; --panel2:#eef0f4; --text:#1b1e24; --muted:#6b7280;
@@ -148,6 +151,19 @@ dialog::backdrop{background:rgba(10,12,18,.55)}
 .add-marca{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:6px}
 .add-marca input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
 
+.ia-botoes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs-e{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 18px}
+.tabs-e button{border:none;background:none;padding:10px 12px;color:var(--muted);border-bottom:2px solid transparent;font-weight:600}
+.tabs-e button.on{color:var(--text);border-bottom-color:var(--accent)}
+.md{line-height:1.55}
+.md h2,.md h3,.md h4{margin:14px 0 6px;font-size:1.02rem}
+.md ul,.md ol{padding-left:1.3em;margin:6px 0}
+.md p{margin:6px 0}
+.md table{border-collapse:collapse}.md th,.md td{border:1px solid var(--line);padding:4px 8px}
+.md code{background:var(--panel2);padding:1px 4px;border-radius:4px}
+.perg{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.perg .resp{margin-top:6px;color:var(--muted)}
+.estudo-vazio{color:var(--muted);padding:10px 0}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:100;opacity:0;transition:.2s;pointer-events:none}
 .toast.show{opacity:1}
 
@@ -284,6 +300,10 @@ dialog::backdrop{background:rgba(10,12,18,.55)}
     <div class="player-side">
       <div class="ps-body">
         <p id="plDesc" class="card-desc"></p>
+        <div class="ia-botoes">
+          <button class="btn small" id="plNotas" title="A IA vê o vídeo e faz notas, marcas de tempo e perguntas">📝 Notas da aula</button>
+          <button class="btn small" id="plPerg" title="Perguntas sobre o vídeo, para treinares">❓ Perguntas</button>
+        </div>
         <h4>Marcas de tempo</h4>
         <div id="plMarcas"></div>
       </div>
@@ -293,6 +313,18 @@ dialog::backdrop{background:rgba(10,12,18,.55)}
       </form>
     </div>
   </div>
+</div></dialog>
+
+<!-- Estudar o vídeo com IA -->
+<dialog id="dlgEstudo" style="width:min(820px,calc(100vw - 24px))"><div class="dlg">
+  <div class="dlg-head"><h3 id="esTitulo" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:10px">Estudar o vídeo</h3><button class="icon-btn" id="esFechar" aria-label="Fechar">✕</button></div>
+  <div class="tabs-e" role="tablist">
+    <button data-tab="notas" class="on">Notas da aula</button>
+    <button data-tab="perguntas">Perguntas</button>
+    <button data-tab="perguntar">Perguntar ao vídeo</button>
+  </div>
+  <div class="dlg-body" id="esCorpo"></div>
+  <div class="dlg-foot" id="esPe"></div>
 </div></dialog>
 
 <!-- Definições -->
@@ -321,6 +353,9 @@ dialog::backdrop{background:rgba(10,12,18,.55)}
       <button type="button" class="btn" id="syncNowBtn">↻ Sincronizar agora</button>
       <button type="button" class="btn ghost danger" id="syncOffBtn">Desligar sincronização</button>
     </div>
+    <h4 style="margin:0 0 6px">🤖 IA para estudar os vídeos</h4>
+    <p class="hint" style="margin:0 0 10px;font-size:13px;color:var(--muted)">As notas e as perguntas usam o <b>Gemini</b> (gratuito ou pago): é a única IA que vê vídeos do YouTube. Só funciona com vídeos públicos. A chave fica só neste aparelho.</p>
+    <div id="ia-def" style="margin-bottom:18px"></div>
     <h4 style="margin:0 0 6px">💾 Cópia de segurança (ex.: para o OneDrive)</h4>
     <p class="hint" style="margin:0 0 10px;font-size:13px;color:var(--muted)">Descarrega um ficheiro com tudo e guarda-o no OneDrive. Para recuperar, importa esse ficheiro.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -332,6 +367,7 @@ dialog::backdrop{background:rgba(10,12,18,.55)}
   <div class="dlg-foot"><button class="btn primary" value="ok">Guardar</button></div>
 </form></dialog>
 
+<script src="js/ia.js"></script>
 <script>
 "use strict";
 /* ===================== Dados ===================== */
@@ -883,7 +919,101 @@ $("#importFile").onchange = async e => {
   e.target.value = "";
 };
 
+/* ===================== Estudar o vídeo com IA (Gemini) ===================== */
+let esVid = null, esTab = "notas", esEspera = "", esErro = "", esConversa = [], esVistas = {};
+function abrirEstudo(tab){
+  if (!curVid) return;
+  esVid = curVid; esTab = tab; esErro = ""; esConversa = []; esVistas = {};
+  $("#esTitulo").textContent = esVid.titulo || "Estudar o vídeo";
+  if (!$("#dlgEstudo").open) $("#dlgEstudo").showModal();
+  desenharEstudo();
+  if (!esVid.notasIA && !esEspera) gerarEstudo();
+}
+$("#plNotas").onclick = () => abrirEstudo("notas");
+$("#plPerg").onclick = () => abrirEstudo("perguntas");
+$("#esFechar").onclick = () => $("#dlgEstudo").close();
+document.querySelectorAll(".tabs-e button").forEach(b => b.onclick = () => { esTab = b.dataset.tab; desenharEstudo(); });
+const urlVideo = v => "https://www.youtube.com/watch?v=" + v.yt;
+const PROMPT_ESTUDO = `Vê esta aula/vídeo e prepara material de estudo para um estudante do 1.º ano de engenharia (ISEP, Portugal) que aprende melhor de forma visual e com exercícios. Português de Portugal; matemática em LaTeX entre $…$.
+Responde só com JSON:
+{"resumo": "Markdown com: ## Ideias principais (3 a 6 pontos) ## Fórmulas e conceitos ## Exemplo resolvido no vídeo (passos, se houver) ## O que rever depois",
+ "marcas": [{"t": "MM:SS", "texto": "momento-chave em até 8 palavras"}] (5 a 12, por ordem),
+ "perguntas": [{"pergunta": "pergunta de aplicação (não de decorar)", "resposta": "resposta curta", "t": "MM:SS onde o vídeo explica"}] (5 a 8)}`;
+async function gerarEstudo(){
+  const v = esVid; if (!v) return;
+  const f = IA.fornecedorVideo();
+  if (!f) { esErro = "Para isto é preciso uma chave do Gemini (gratuito ou pago). Abre ⚙ Definições."; desenharEstudo(); return; }
+  esEspera = "gerar"; esErro = ""; desenharEstudo();
+  try {
+    const j = await IA.pedirJson({ fornecedor: f, mensagens: [{ role: "user", conteudo: [{ tipo: "youtube", url: urlVideo(v) }, { tipo: "texto", texto: PROMPT_ESTUDO + (v.descricao ? "\nNota do aluno sobre o vídeo: " + v.descricao : "") }] }], maxTokens: 8000 });
+    v.notasIA = { md: String(j.resumo || "").trim(), data: new Date().toISOString().slice(0, 10), ia: IA.FORNECEDORES[f].nome + " · " + IA.modelo(f) };
+    v.perguntas = (j.perguntas || []).filter(q => q && q.pergunta).map(q => ({ pergunta: q.pergunta, resposta: q.resposta || "", t: parseTempo(String(q.t || "")) }));
+    let novas = 0;
+    (j.marcas || []).forEach(m => {
+      const t = parseTempo(String(m.t || "")); if (t === null || !m.texto) return;
+      if (!v.marcas.some(x => Math.abs(x.t - t) < 8)) { v.marcas.push({ t, texto: String(m.texto).trim(), ia: true }); novas++; }
+    });
+    v.marcas.sort((a, b) => a.t - b.t);
+    save(); if (curVid === v && $("#player").open) drawPlayerInfo();
+    toast(novas ? `Notas prontas: ${novas} marcas de tempo acrescentadas` : "Notas prontas");
+  } catch (e) { esErro = e.message + (/public|private|unlisted|PERMISSION|not found/i.test(e.message) ? " (o vídeo tem de ser público)" : ""); }
+  esEspera = ""; desenharEstudo();
+}
+async function perguntarVideo(texto){
+  const v = esVid, f = IA.fornecedorVideo(); texto = (texto || "").trim();
+  if (!v || !texto || esEspera) return;
+  if (!f) { esErro = "Para isto é preciso uma chave do Gemini (gratuito ou pago). Abre ⚙ Definições."; desenharEstudo(); return; }
+  esConversa.push({ role: "user", texto }); esEspera = "perguntar"; esErro = ""; desenharEstudo();
+  try {
+    const hist = esConversa.map((m, i) => ({ role: m.role, conteudo: i === 0 ? [{ tipo: "youtube", url: urlVideo(v) }, { tipo: "texto", texto: m.texto }] : m.texto }));
+    const r = await IA.pedir({ fornecedor: f, sistema: "Respondes a dúvidas sobre o vídeo enviado, como um explicador paciente. Português de Portugal, respostas curtas (até 150 palavras). Indica o minuto do vídeo (MM:SS) onde a resposta aparece. Matemática em $…$.", mensagens: hist, maxTokens: 1500 });
+    esConversa.push({ role: "assistant", texto: r.trim() });
+  } catch (e) { esErro = e.message; }
+  esEspera = ""; desenharEstudo();
+}
+function linkTempo(t){ return `<button class="marca" data-ir="${t}"><b>${fmt(t)}</b>ver no vídeo</button>`; }
+function markdownObsidian(v){
+  const L = [`# ${v.titulo || "Vídeo"}`, "", `[Ver no YouTube](${urlVideo(v)})`, ""];
+  if (v.descricao) L.push(`> ${v.descricao}`, "");
+  if (v.marcas.length) { L.push("## Marcas de tempo"); v.marcas.forEach(m => L.push(`- [${fmt(m.t)}](${ytLink(v.yt, m.t)}) ${m.texto}`)); L.push(""); }
+  if (v.notasIA) L.push(v.notasIA.md, "");
+  if (v.perguntas && v.perguntas.length) { L.push("## Perguntas"); v.perguntas.forEach(q => L.push(`- ${q.pergunta}`, `    - ${q.resposta}`)); }
+  return L.join("\n");
+}
+function desenharEstudo(){
+  const v = esVid; if (!v) return;
+  document.querySelectorAll(".tabs-e button").forEach(b => b.classList.toggle("on", b.dataset.tab === esTab));
+  const C = $("#esCorpo"), Pe = $("#esPe");
+  let h = esErro ? `<div class="empty" style="border-color:var(--danger);color:var(--danger);margin-bottom:10px">${esc(esErro)}</div>` : "";
+  if (esTab === "notas") {
+    if (esEspera === "gerar") h += `<p class="estudo-vazio">A IA está a ver o vídeo… (num vídeo longo pode levar 1 a 2 minutos)</p>`;
+    else if (v.notasIA) h += `<div class="md">${IA.markdown(v.notasIA.md)}</div><p class="crumb" style="margin-top:12px">Gerado a ${esc(v.notasIA.data)} com ${esc(v.notasIA.ia || "Gemini")}. Confirma no vídeo antes de estudar por aqui.</p>`;
+    else h += `<p class="estudo-vazio">Ainda sem notas.</p>`;
+  } else if (esTab === "perguntas") {
+    const ps = v.perguntas || [];
+    if (esEspera === "gerar") h += `<p class="estudo-vazio">A preparar as perguntas…</p>`;
+    else if (!ps.length) h += `<p class="estudo-vazio">Ainda sem perguntas. Carrega em “Gerar notas e perguntas”.</p>`;
+    else h += `<p class="crumb" style="margin-bottom:10px">Responde de cabeça (ou no caderno) antes de abrir a resposta.</p>` + ps.map((q, i) => `<div class="perg"><b>${i + 1}.</b> ${IA.markdown(q.pergunta).replace(/^<p>|<\/p>$/g, "")}
+      ${esVistas[i] ? `<div class="resp">${IA.markdown(q.resposta)}${q.t !== null && q.t !== undefined ? linkTempo(q.t) : ""}</div>` : `<div><button class="btn small" data-ver="${i}">Mostrar resposta</button></div>`}</div>`).join("");
+  } else {
+    h += esConversa.length ? esConversa.map(m => `<div class="perg" style="${m.role === "user" ? "background:var(--accent-soft)" : ""}">${m.role === "user" ? esc(m.texto) : `<div class="md">${IA.markdown(m.texto)}</div>`}</div>`).join("") : `<p class="estudo-vazio">Pergunta o que não percebeste. A IA responde com base no vídeo e diz-te o minuto.</p>`;
+    if (esEspera === "perguntar") h += `<p class="estudo-vazio">A pensar…</p>`;
+    h += `<form id="esForm" style="display:flex;gap:6px;margin-top:8px"><input id="esIn" placeholder="Ex.: porque é que a resistência equivalente ficou 6 Ω?" style="flex:1;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)"><button class="btn primary">Enviar</button></form>`;
+  }
+  C.innerHTML = h;
+  C.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => { esVistas[+b.dataset.ver] = true; desenharEstudo(); });
+  C.querySelectorAll("[data-ir]").forEach(b => b.onclick = () => { const t = +b.dataset.ir; $("#dlgEstudo").close(); if (ytPlayer?.seekTo) { ytPlayer.seekTo(t, true); ytPlayer.playVideo?.(); } else window.open(ytLink(v.yt, t), "_blank"); });
+  const fm = C.querySelector("#esForm"); if (fm) fm.onsubmit = e => { e.preventDefault(); const t = $("#esIn").value; perguntarVideo(t); };
+  Pe.innerHTML = `<button class="btn" id="esGerar" ${esEspera ? "disabled" : ""}>${v.notasIA ? "↻ Gerar de novo" : "Gerar notas e perguntas"}</button>
+    <button class="btn" id="esCopiar" ${v.notasIA ? "" : "disabled"}>Copiar para o Obsidian</button>`;
+  $("#esGerar").onclick = gerarEstudo;
+  $("#esCopiar").onclick = () => navigator.clipboard?.writeText(markdownObsidian(v)).then(() => toast("Copiado: cola numa nota do Obsidian"), () => toast("Não deu para copiar"));
+  IA.matematica(C);
+  if (esTab === "perguntar") { const i = $("#esIn"); if (i && !esEspera) i.focus(); }
+}
+
 /* ===================== Início ===================== */
+IA.montarDefinicoes($("#ia-def"));
 render();
 syncNow();
 </script>
