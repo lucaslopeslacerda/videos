@@ -1,6 +1,6 @@
 {
  "versao": 1,
- "atualizado": 1795970345564,
+ "atualizado": 1795971983653,
  "cadeiras": [
   {
    "id": "oltja319abpr",
@@ -16,9 +16,18 @@
        "id": "e20weg6rcejd",
        "yt": "zTDgziJC-q8",
        "titulo": "Thevenin's Theorem - Circuit Analysis",
-       "marcas": [],
+       "marcas": [
+        {
+         "t": 178,
+         "texto": "minuto muito importante"
+        },
+        {
+         "t": 213,
+         "texto": "importante"
+        }
+       ],
        "criado": 1795970297497,
-       "descricao": "",
+       "descricao": "Importante ter atenção que o bipolo é medido aberto.",
        "estado": "a-ver",
        "tags": []
       }
